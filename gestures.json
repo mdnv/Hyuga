@@ -1,0 +1,27 @@
+[
+ {
+  "name": "Светящиеся глаза",
+  "effect": "eye_glow",
+  "color": "#c9b8ff"
+ },
+ {
+  "name": "#c9b8ff",
+  "effect": "spin_shield",
+  "color": "#b9a8ff"
+ },
+ {
+  "name": "Шар энергии",
+  "effect": "palm_orb",
+  "color": "#ff7a30"
+ },
+ {
+  "name": "Щит",
+  "effect": "spin_shield",
+  "color": "#9fe8ff"
+ },
+ {
+  "name": "Серия ударов",
+  "effect": "palm_barrage",
+  "color": "#b9a8ff"
+ }
+]

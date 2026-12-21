@@ -1,0 +1,8 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    { "name": "Запустить распознавание", "type": "debugpy", "request": "launch", "program": "${workspaceFolder}/main.py", "console": "integratedTerminal" },
+    { "name": "Список жестов", "type": "debugpy", "request": "launch", "program": "${workspaceFolder}/main.py", "args": ["list"], "console": "integratedTerminal" },
+    { "name": "Найти камеру", "type": "debugpy", "request": "launch", "program": "${workspaceFolder}/main.py", "args": ["cameras"], "console": "integratedTerminal" }
+  ]
+}
