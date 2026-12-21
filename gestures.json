@@ -23,5 +23,10 @@
   "name": "Серия ударов",
   "effect": "palm_barrage",
   "color": "#b9a8ff"
+ },
+ {
+  "name": "Удар ладонью",
+  "effect": "palm_strike",
+  "color": "#7fd4ff"
  }
 ]
