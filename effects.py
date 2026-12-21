@@ -144,6 +144,7 @@ def particles(n):
 # Каждый кадр программа кладёт в e:
 #   e["palms"]  — ладони [(x, y, размер), ...]; размер — примерно длина ладони в пикселях
 #   e["eyes"]   — глаза  [(x, y, размер), ...]
+#   e["eye_angles"] — наклон каждого глаза в радианах
 #   e["center"] — середина между руками (или центр экрана)
 # Поэтому эффект «приклеен» к тебе и двигается вместе с руками и лицом.
 
@@ -166,35 +167,63 @@ def glow_ball(layer, x, y, R, color, a, power=0.7):
 
 # ───────────────────────── Анимации ─────────────────────────
 def init_eye_glow(e):
-    e["sparks"] = particles(40)
+    pass
 
 
 def draw_eye_glow(frame, e, p, t):
-    """Глаза светятся, от них расходятся кольца, по экрану разлетаются искры."""
+    """Делает глаза белыми и рисует тонкие белые вены вокруг них."""
     a = fade(p, 0.1, 0.2)
-    c = e["color"]
-    if not e.get("eyes"):
+    eyes = e.get("eyes") or []
+    if not eyes:
         return frame  # лица не видно — рисовать некуда
-    frame = cv2.convertScaleAbs(frame, alpha=1 - 0.4 * a)  # чуть темнее, чтобы глаза ярче светились
-    layer = np.zeros_like(frame)
-    for x, y, s in e["eyes"]:
-        glow_ball(layer, x, y, s * 2.4 * (1 + 0.15 * math.sin(t * 9)), c, a, power=1.6)
-        for k in range(3):
-            q = (p * 1.8 + k / 3) % 1
-            cv2.circle(layer, (int(x), int(y)), int(s * (1.6 + q * 10)), col(c, (1 - q) * 0.6 * a), 2, cv2.LINE_AA)
-        L = int(s * 4 * a)  # блик-звёздочка
-        cv2.line(layer, (int(x) - L, int(y)), (int(x) + L, int(y)), col(lighter(c, 0.8), 0.7 * a), 1, cv2.LINE_AA)
-        cv2.line(layer, (int(x), int(y) - L // 2), (int(x), int(y) + L // 2), col(lighter(c, 0.8), 0.5 * a), 1,
-                 cv2.LINE_AA)
+    angles = e.get("eye_angles") or []
     h, w = frame.shape[:2]
-    x0 = sum(x for x, _, _ in e["eyes"]) / len(e["eyes"])
-    y0 = sum(y for _, y, _ in e["eyes"]) / len(e["eyes"])
-    for sp in e["sparks"]:
-        ang = sp["ang"] + t * 0.5
-        d = (sp["sp"] * 0.3 + p * 0.6) * max(w, h)
-        cv2.circle(layer, (int(x0 + math.cos(ang) * d), int(y0 + math.sin(ang) * d)), sp["r"] - 1,
-                   col(lighter(c, 0.5), 0.6 * a * (1 - p)), -1, cv2.LINE_AA)
-    return add_light(frame, layer, blur=7, glow=1.2)
+    eye_mask = np.zeros((h, w), dtype=np.uint8)
+    veins = np.zeros_like(frame)
+    center_x = sum(x for x, _, _ in eyes) / len(eyes)
+
+    # Разветвлённые короткие линии идут от внешнего уголка к виску,
+    # надбровью и скуле. Координаты заданы относительно ширины глаза.
+    vein_paths = (
+        ((0.58, -0.10), (0.82, -0.30), (1.02, -0.55), (1.34, -0.72)),
+        ((0.91, -0.38), (1.24, -0.34), (1.56, -0.52)),
+        ((1.00, -0.52), (1.06, -0.86), (1.32, -1.08)),
+        ((0.60, 0.12), (0.84, 0.32), (1.00, 0.59), (1.32, 0.76)),
+        ((0.90, 0.40), (1.23, 0.34), (1.54, 0.51)),
+        ((0.99, 0.56), (1.08, 0.88), (1.31, 1.08)),
+        ((-0.55, -0.18), (-0.37, -0.42), (-0.20, -0.63)),
+        ((-0.52, 0.16), (-0.33, 0.40), (-0.15, 0.59)),
+    )
+
+    for i, (x, y, size) in enumerate(eyes):
+        angle = angles[i] if i < len(angles) else 0.0
+        cx, cy = int(x), int(y)
+        axes = (max(2, int(size * 0.98)), max(2, int(size * 0.43)))
+        cv2.ellipse(eye_mask, (cx, cy), axes, math.degrees(angle), 0, 360, 255, -1, cv2.LINE_AA)
+
+        # Ось глаза из уголков может смотреть в любую сторону; для вен
+        # разворачиваем её наружу, от середины лица к виску.
+        ux, uy = math.cos(angle), math.sin(angle)
+        outward = -1 if x < center_x else 1
+        if ux * outward < 0:
+            ux, uy = -ux, -uy
+        vx, vy = -uy, ux
+        if vy < 0:
+            vx, vy = -vx, -vy
+
+        thickness = max(1, int(size * 0.055))
+        for path in vein_paths:
+            points = []
+            for along, down in path:
+                px = x + size * (along * ux + down * vx)
+                py = y + size * (along * uy + down * vy)
+                points.append((int(px), int(py)))
+            cv2.polylines(veins, [np.asarray(points, dtype=np.int32)], False,
+                          col((255, 255, 255), a), thickness, cv2.LINE_AA)
+
+    alpha = (eye_mask.astype(np.float32) / 255.0 * a)[:, :, None]
+    frame = (frame.astype(np.float32) * (1 - alpha) + 255 * alpha).astype(np.uint8)
+    return cv2.add(frame, veins)
 
 
 def init_palm_orb(e):
@@ -330,7 +359,7 @@ class Effect:
 # Название анимации → Effect(длительность в секундах, init, draw, описание, где рисуется)
 # anchor "eyes" — на глазах (программа включит поиск лица), "palms" — на ладонях
 EFFECTS = {
-    "eye_glow":     Effect(3.0, init_eye_glow, draw_eye_glow, "свечение глаз, кольца и искры", "eyes"),
+    "eye_glow":     Effect(3.0, init_eye_glow, draw_eye_glow, "белые глаза и белые вены вокруг них", "eyes"),
     "palm_orb":     Effect(3.0, init_palm_orb, draw_palm_orb, "шар энергии на каждой ладони", "palms"),
     "palm_strike":  Effect(1.6, init_palm_strike, draw_palm_strike, "удар ладонью: вспышка и ударные волны", "palms"),
     "spin_shield":  Effect(3.0, init_spin_shield, draw_spin_shield, "вращающийся щит вокруг тебя", "palms"),

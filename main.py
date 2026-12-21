@@ -134,6 +134,7 @@ class Detector:
             ))
         self.last_ts = 0
         self.eyes = []
+        self.eye_angles = []
 
     def __call__(self, frame):
         """Возвращает руки (21 точка на каждую, от 0 до 1)."""
@@ -143,6 +144,7 @@ class Detector:
         image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
         res = self.hands.detect_for_video(image, ts)
         self.eyes = []
+        self.eye_angles = []
         if self.face:
             fr = self.face.detect_for_video(image, ts)
             if fr.face_landmarks:
@@ -151,8 +153,11 @@ class Detector:
                 # 468 и 473 — центры зрачков, 33/133 и 362/263 — уголки глаз
                 for iris, c1, c2 in ((468, 33, 133), (473, 362, 263)):
                     if iris < len(lm):
-                        size = math.hypot((lm[c1].x - lm[c2].x) * w, (lm[c1].y - lm[c2].y) * h) * 0.5
+                        dx = (lm[c2].x - lm[c1].x) * w
+                        dy = (lm[c2].y - lm[c1].y) * h
+                        size = math.hypot(dx, dy) * 0.5
                         self.eyes.append((lm[iris].x * w, lm[iris].y * h, max(size, 4)))
+                        self.eye_angles.append(math.atan2(dy, dx))
         return [[(p.x, p.y) for p in hand] for hand in res.hand_landmarks]
 
 
@@ -499,6 +504,7 @@ def cmd_run(args):
                 """Каждый кадр сообщаем эффекту, где сейчас ладони и глаза."""
                 e["palms"] = palms_of(hands, w, h) or e.get("palms", [])
                 e["eyes"] = detect.eyes or e.get("eyes", [])
+                e["eye_angles"] = detect.eye_angles or e.get("eye_angles", [])
                 e["center"] = hands_center(hands, w, h) if hands else e.get("center", (w / 2, h / 2))
 
             def start(name):
